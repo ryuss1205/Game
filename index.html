@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>나의 학습 게임 모음집</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; }
+        .font-jua { font-family: 'Jua', sans-serif; }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-sky-50 to-indigo-100 flex flex-col items-center justify-center p-6">
+
+    <div class="max-w-md w-full bg-white/90 backdrop-blur-md rounded-3xl shadow-xl p-8 text-center">
+        <div class="text-5xl mb-3">🎮</div>
+        <h1 class="font-jua text-3xl text-slate-800 mb-2">나의 학습 게임 모음</h1>
+        <p class="text-sm text-slate-500 mb-8">플레이하고 싶은 게임을 선택해 주세요!</p>
+
+        <div class="flex flex-col gap-4">
+            <!-- 1. 일본어 게임 버튼 -->
+            <a href="./japanese.html" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-rose-400 to-pink-500 hover:from-rose-500 hover:to-pink-600 text-white font-jua text-xl shadow-md transition transform hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2">
+                🇯🇵 일본어 히라가나 · 가타카나 게임
+            </a>
+
+            <!-- 2. 전개도 게임 버튼 -->
+            <a href="./fold.html" class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-white font-jua text-xl shadow-md transition transform hover:-translate-y-0.5 active:scale-95 flex items-center justify-center gap-2">
+                🧩 3D 전개도 입체도형 추리 퀴즈
+            </a>
+
+            <!-- 앞으로 새 게임을 만들면 이 아래에 <a> 태그 한 줄만 복사해서 추가하면 됩니다! -->
+        </div>
+    </div>
+
+</body>
+</html>
