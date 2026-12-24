@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>동물 수박게임 - 몽글몽글 동물농장</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Matter.js 2D 물리 엔진 CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <!-- 귀여운 한글 폰트 (Jua & Noto Sans KR) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    body {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #fff5eb 0%, #e8f8f5 50%, #fdeef4 100%);
+      min-height: 100vh;
+      margin: 0;
+      overflow-x: hidden;
+      color: #5c4b51;
+    }
+
+    /* 게임 컨테이너 부드러운 그림자 및 파스텔 테두리 */
+    .game-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(10px);
+      border: 4px solid #f7d9c4;
+      box-shadow: 0 16px 32px rgba(180, 140, 120, 0.18), 0 4px 12px rgba(0, 0, 0, 0.05);
+    }
+
+    /* 통통 튀는 귀여운 버튼 스타일 */
+    .cute-btn {
+      transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1);
+    }
+    .cute-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 rgba(0, 0, 0, 0.1);
+    }
+    .cute-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1);
+    }
+
+    /* 캔버스 래퍼 */
+    #canvas-wrapper {
+      position: relative;
+      background: linear-gradient(180deg, #fffaf5 0%, #fef3e7 100%);
+      border: 6px solid #e6b89c;
+      border-top: none;
+      border-radius: 0 0 24px 24px;
+      box-shadow: inset 0 8px 20px rgba(230, 184, 156, 0.25), 0 10px 25px rgba(180, 140, 120, 0.2);
+      touch-action: none;
+    }
+
+    /* 상단 입구 테두리 장식 */
+    .jar-rim {
+      height: 12px;
+      background: #e6b89c;
+      border-radius: 12px;
+      box-shadow: 0 3px 6px rgba(180, 140, 120, 0.3);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0 0 18px 18px;
+      cursor: crosshair;
+    }
+
+    /* 진화 도감 아이템 */
+    .evo-badge {
+      transition: transform 0.2s ease;
+    }
+    .evo-badge:hover {
+      transform: scale(1.15);
+    }
+
+    /* 점수 팝업 애니메이션 */
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(0.8); }
+      50% { opacity: 1; transform: translateY(-24px) scale(1.2); }
+      100% { opacity: 0; transform: translateY(-48px) scale(1); }
+    }
+    .score-popup {
+      position: absolute;
+      pointer-events: none;
+      font-weight: bold;
+      color: #ff7a8a;
+      text-shadow: 0 2px 0 #ffffff, 0 -1px 0 #ffffff, 1px 0 0 #ffffff, -1px 0 0 #ffffff;
+      animation: floatUp 0.8s ease-out forwards;
+      z-index: 20;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-3 sm:p-5">
+
+  <!-- 상단 타이틀 & 컨트롤 바 -->
+  <div class="w-full max-w-4xl flex flex-col lg:flex-row items-center lg:items-start justify-center gap-5">
+
+    <!-- 왼쪽 / 모바일 상단: 게임 정보 패널 -->
+    <div class="w-full lg:w-56 flex flex-row lg:flex-col gap-3 items-stretch justify-between">
+      <!-- 타이틀 & 점수 카드 -->
+      <div class="game-card rounded-3xl p-4 flex-1 flex flex-col items-center justify-center text-center">
+        <div class="text-2xl sm:text-3xl tracking-wide text-[#ff7a8a] drop-shadow-sm mb-2">
+          🐾 동물 수박게임
+        </div>
+        <div class="w-full flex flex-row lg:flex-col gap-2 justify-center">
+          <div class="bg-[#fff5eb] border-2 border-[#f7d9c4] rounded-2xl px-3 py-1.5 flex-1">
+            <div class="text-xs text-[#a88b7d]">SCORE</div>
+            <div id="score-display" class="text-2xl text-[#5c4b51]">0</div>
+          </div>
+          <div class="bg-[#e8f8f5] border-2 border-[#bce8df] rounded-2xl px-3 py-1.5 flex-1">
+            <div class="text-xs text-[#6fa69b]">BEST</div>
+            <div id="best-score-display" class="text-xl text-[#4b7068]">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NEXT 미리보기 & 버튼 카드 -->
+      <div class="game-card rounded-3xl p-4 flex flex-col items-center justify-between gap-3 w-36 sm:w-44 lg:w-full">
+        <div class="flex flex-col items-center w-full">
+          <span class="text-xs text-[#a88b7d] mb-1">NEXT</span>
+          <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#fffaf5] border-4 border-[#f7d9c4] flex items-center justify-center shadow-inner overflow-hidden">
+            <canvas id="next-canvas" width="80" height="80" class="w-full h-full"></canvas>
+          </div>
+        </div>
+
+        <div class="flex gap-2 w-full">
+          <button id="mute-btn" class="cute-btn flex-1 bg-[#d8f3dc] hover:bg-[#b7e4c7] text-[#2d6a4f] border-2 border-[#95d5b2] rounded-2xl py-2 text-sm flex items-center justify-center gap-1" title="소리 켜기/끄기">
+            <span id="mute-icon">🔊</span>
+          </button>
+          <button id="restart-btn" class="cute-btn flex-[2] bg-[#ffd6e0] hover:bg-[#ffacc5] text-[#9b2c4e] border-2 border-[#ff8fab] rounded-2xl py-2 text-sm font-bold">
+            RETRY
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 중앙: 메인 게임 보드 -->
+    <div class="flex flex-col items-center w-full max-w-[400px]">
+      <!-- 상단 유리병 테두리 -->
+      <div class="w-[103%] jar-rim z-10"></div>
+      <!-- 캔버스 영역 -->
+      <div id="canvas-wrapper" class="w-full aspect-[400/560] overflow-hidden">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- 게임 오버 오버레이 -->
+        <div id="game-over-modal" class="hidden absolute inset-0 bg-[#5c4b51]/60 backdrop-blur-sm flex flex-col items-center justify-center p-6 z-30">
+          <div class="bg-white border-4 border-[#f7d9c4] rounded-3xl p-6 w-full max-w-[280px] text-center shadow-2xl transform transition-all">
+            <div class="text-5xl mb-2">🥺</div>
+            <h2 class="text-3xl text-[#ff7a8a] mb-1">GAME OVER</h2>
+            <p class="text-sm text-[#8a756b] mb-4">동물들이 선을 넘었어요!</p>
+            <div class="bg-[#fff5eb] rounded-2xl p-3 mb-5 border-2 border-[#f7d9c4]">
+              <div class="text-xs text-[#a88b7d]">최종 점수</div>
+              <div id="final-score" class="text-3xl text-[#5c4b51]">0</div>
+            </div>
+            <button id="modal-restart-btn" class="cute-btn w-full bg-[#ffacc5] hover:bg-[#ff8fab] text-white border-2 border-[#ff7a8a] rounded-2xl py-3 text-lg">
+              다시 도전하기!
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="text-xs text-[#9c8478] mt-2 text-center">
+        마우스나 터치로 좌우 이동 후 클릭/탭해서 내려놓으세요!
+      </div>
+    </div>
+
+    <!-- 오른쪽 / 모바일 하단: 동물 진화 도감 (11단계) -->
+    <div class="game-card rounded-3xl p-4 w-full lg:w-56">
+      <div class="text-center text-base text-[#7c655c] mb-3 pb-2 border-b-2 border-dashed border-[#f0d8c8]">
+        📖 진화 도감 (1~11)
+      </div>
+      <div id="evolution-list" class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-2 gap-2">
+        <!-- JS로 동적 생성 -->
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /**
+     * 1. 동물 진화 단계 데이터 (총 11단계)
+     * 작은 것부터 큰 순서대로 반지름, 파스텔 배경색, 테두리색, 이모지, 점수 정의
+     */
+    const ANIMALS = [
+      { level: 0,  name: '병아리', emoji: '🐥', radius: 18, color: '#fff3a1', border: '#e6c243', score: 2 },
+      { level: 1,  name: '햄스터', emoji: '🐹', radius: 24, color: '#ffe0b5', border: '#e0a96d', score: 4 },
+      { level: 2,  name: '쥐',     emoji: '🐭', radius: 30, color: '#e2e6eb', border: '#9aa5b1', score: 8 },
+      { level: 3,  name: '토끼',   emoji: '🐰', radius: 36, color: '#ffd6e0', border: '#e898ae', score: 16 },
+      { level: 4,  name: '고양이', emoji: '🐱', radius: 43, color: '#ffd29d', border: '#e6984c', score: 32 },
+      { level: 5,  name: '강아지', emoji: '🐶', radius: 50, color: '#e0c097', border: '#a67b5b', score: 64 },
+      { level: 6,  name: '여우',   emoji: '🦊', radius: 58, color: '#ffb98a', border: '#e07a3d', score: 128 },
+      { level: 7,  name: '돼지',   emoji: '🐷', radius: 66, color: '#ffc2d1', border: '#e87ea1', score: 256 },
+      { level: 8,  name: '판다',   emoji: '🐼', radius: 75, color: '#ffffff', border: '#3d3d3d', score: 512 },
+      { level: 9,  name: '곰',     emoji: '🐻', radius: 85, color: '#c49a6c', border: '#6f4e37', score: 1024 },
+      { level: 10, name: '코끼리', emoji: '🐘', radius: 96, color: '#cfe2f3', border: '#6d9eeb', score: 2048 }
+    ];
+
+    /**
+     * 2. Web Audio API를 이용한 귀여운 효과음 시스템
+     */
+    const SoundFX = {
+      ctx: null,
+      muted: false,
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+      playDrop() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(160, this.ctx.currentTime + 0.12);
+        gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.12);
+      },
+      playMerge(level) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        // 단계가 높을수록 더 맑고 경쾌한 화음
+        const baseFreq = 320 + level * 55;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, this.ctx.currentTime + 0.16);
+        gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.22);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.22);
+      },
+      playElephantBonus() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const start = this.ctx.currentTime + idx * 0.08;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.2, start);
+          gain.gain.exponentialRampToValueAtTime(0.01, start + 0.3);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.3);
+        });
+      },
+      playGameOver() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        const notes = [392, 349.23, 329.63, 261.63];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          const start = this.ctx.currentTime + idx * 0.15;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.18, start);
+          gain.gain.exponentialRampToValueAtTime(0.01, start + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.25);
+        });
+      }
+    };
+
+    /**
+     * 3. 게임 전역 상태 및 상수
+     */
+    const GAME_WIDTH = 400;
+    const GAME_HEIGHT = 560;
+    const DROP_Y = 48;
+    const DANGER_LINE_Y = 105;
+    const GAME_OVER_SECONDS = 2.5; // 선을 넘고 유지 시 게임오버 시간(초)
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const nextCanvas = document.getElementById('next-canvas');
+    const nextCtx = nextCanvas.getContext('2d');
+    const canvasWrapper = document.getElementById('canvas-wrapper');
+
+    const scoreDisplay = document.getElementById('score-display');
+    const bestScoreDisplay = document.getElementById('best-score-display');
+    const finalScoreDisplay = document.getElementById('final-score');
+    const gameOverModal = document.getElementById('game-over-modal');
+
+    let engine, world;
+    let score = 0;
+    let bestScore = parseInt(localStorage.getItem('animal_suika_best') || '0', 10);
+    let currentAnimalLevel = 0;
+    let nextAnimalLevel = 0;
+    let aimX = GAME_WIDTH / 2;
+    let canDrop = true;
+    let isGameOver = false;
+    let dangerTimer = 0;
+    let lastTimestamp = 0;
+    let particles = [];
+    let mergingIds = new Set();
+
+    // 고해상도(Retina) 캔버스 설정
+    function setupCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = GAME_WIDTH * dpr;
+      canvas.height = GAME_HEIGHT * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // 진화 도감 UI 생성
+    function renderEvolutionGuide() {
+      const list = document.getElementById('evolution-list');
+      list.innerHTML = '';
+      ANIMALS.forEach((a) => {
+        const div = document.createElement('div');
+        div.className = 'evo-badge flex items-center gap-1.5 bg-[#fffaf5] border border-[#f2dfd3] rounded-xl px-2 py-1';
+        div.innerHTML = `
+          <div class="w-6 h-6 rounded-full flex items-center justify-center text-sm shrink-0"
+               style="background:${a.color}; border:2px solid ${a.border};">
+            ${a.emoji}
+          </div>
+          <div class="flex flex-col leading-tight overflow-hidden">
+            <span class="text-[11px] text-[#a88b7d]">Lv.${a.level + 1}</span>
+            <span class="text-xs text-[#5c4b51] truncate">${a.name}</span>
+          </div>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    // 랜덤 시작 동물 (0~4단계: 병아리 ~ 고양이)
+    function pickRandomStartLevel() {
+      return Math.floor(Math.random() * 5);
+    }
+
+    // 점수 업데이트
+    function addScore(points, x, y) {
+      score += points;
+      scoreDisplay.textContent = score;
+      if (score > bestScore) {
+        bestScore = score;
+        bestScoreDisplay.textContent = bestScore;
+        localStorage.setItem('animal_suika_best', String(bestScore));
+      }
+
+      // 점수 팝업 띄우기
+      if (x !== undefined && y !== undefined) {
+        const popup = document.createElement('div');
+        popup.className = 'score-popup';
+        popup.textContent = `+${points}`;
+        const rect = canvasWrapper.getBoundingClientRect();
+        popup.style.left = `${(x / GAME_WIDTH) * rect.width}px`;
+        popup.style.top = `${(y / GAME_HEIGHT) * rect.height}px`;
+        popup.style.fontSize = points >= 500 ? '26px' : '18px';
+        canvasWrapper.appendChild(popup);
+        setTimeout(() => popup.remove(), 800);
+      }
+    }
+
+    // 파티클 생성
+    function spawnParticles(x, y, color, count = 14) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const speed = 2 + Math.random() * 4;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          radius: 3 + Math.random() * 4,
+          color,
+          life: 1.0
+        });
+      }
+    }
+
+    /**
+     * 4. Matter.js 물리 엔진 초기화 및 충돌 이벤트
+     */
+    function initPhysics() {
+      if (engine) {
+        Matter.World.clear(engine.world);
+        Matter.Engine.clear(engine);
+      }
+
+      engine = Matter.Engine.create({
+        positionIterations: 8,
+        velocityIterations: 6
+      });
+      engine.world.gravity.y = 1.45;
+      world = engine.world;
+
+      const wallThickness = 60;
+      const wallOptions = { isStatic: true, friction: 0.4, restitution: 0.15, label: 'wall' };
+
+      // 바닥, 왼쪽 벽, 오른쪽 벽
+      const ground = Matter.Bodies.rectangle(
+        GAME_WIDTH / 2,
+        GAME_HEIGHT + wallThickness / 2 - 4,
+        GAME_WIDTH + wallThickness * 2,
+        wallThickness,
+        wallOptions
+      );
+      const leftWall = Matter.Bodies.rectangle(
+        -wallThickness / 2 + 2,
+        GAME_HEIGHT / 2,
+        wallThickness,
+        GAME_HEIGHT * 2,
+        wallOptions
+      );
+      const rightWall = Matter.Bodies.rectangle(
+        GAME_WIDTH + wallThickness / 2 - 2,
+        GAME_HEIGHT / 2,
+        wallThickness,
+        GAME_HEIGHT * 2,
+        wallOptions
+      );
+
+      Matter.World.add(world, [ground, leftWall, rightWall]);
+
+      // 동물 합치기 충돌 이벤트
+      Matter.Events.on(engine, 'collisionStart', (event) => {
+        if (isGameOver) return;
+        const pairs = event.pairs;
+        for (let i = 0; i < pairs.length; i++) {
+          const bodyA = pairs[i].bodyA;
+          const bodyB = pairs[i].bodyB;
+
+          if (bodyA.label !== 'animal' || bodyB.label !== 'animal') continue;
+          if (mergingIds.has(bodyA.id) || mergingIds.has(bodyB.id)) continue;
+
+          if (bodyA.animalLevel === bodyB.animalLevel) {
+            const level = bodyA.animalLevel;
+            mergingIds.add(bodyA.id);
+            mergingIds.add(bodyB.id);
+
+            const midX = (bodyA.position.x + bodyB.position.x) / 2;
+            const midY = (bodyA.position.y + bodyB.position.y) / 2;
+
+            // 두 동물 제거
+            Matter.World.remove(world, [bodyA, bodyB]);
+
+            if (level < ANIMALS.length - 1) {
+              // 다음 단계 동물 생성
+              const nextLevel = level + 1;
+              const nextAnimal = createAnimalBody(midX, midY, nextLevel, false);
+              Matter.World.add(world, nextAnimal);
+              spawnParticles(midX, midY, ANIMALS[nextLevel].color, 16);
+              addScore(ANIMALS[nextLevel].score, midX, midY);
+              SoundFX.playMerge(nextLevel);
+            } else {
+              // 11단계 코끼리 두 마리 합체 보너스!
+              spawnParticles(midX, midY, '#cfe2f3', 32);
+              spawnParticles(midX, midY, '#fff3a1', 20);
+              addScore(5000, midX, midY);
+              SoundFX.playElephantBonus();
+            }
+
+            mergingIds.delete(bodyA.id);
+            mergingIds.delete(bodyB.id);
+          }
+        }
+      });
+    }
+
+    // 동물 원형 바디 생성
+    function createAnimalBody(x, y, level, isNewDrop = true) {
+      const info = ANIMALS[level];
+      const clampedX = Math.max(info.radius + 4, Math.min(GAME_WIDTH - info.radius - 4, x));
+      const body = Matter.Bodies.circle(clampedX, y, info.radius, {
+        restitution: 0.22,
+        friction: 0.35,
+        frictionAir: 0.008,
+        density: 0.0018 + level * 0.0002,
+        label: 'animal'
+      });
+      body.animalLevel = level;
+      body.createdAt = performance.now();
+      body.isNewDrop = isNewDrop;
+      body.popScale = 0.2; // 생성 시 통통 커지는 애니메이션
+      return body;
+    }
+
+    // 동물 그리기 공통 함수
+    function drawAnimalSprite(targetCtx, x, y, level, angle = 0, scale = 1) {
+      const a = ANIMALS[level];
+      const r = a.radius;
+      targetCtx.save();
+      targetCtx.translate(x, y);
+      targetCtx.rotate(angle);
+      targetCtx.scale(scale, scale);
+
+      // 원형 파스텔 배경
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r, 0, Math.PI * 2);
+      targetCtx.fillStyle = a.color;
+      targetCtx.fill();
+
+      // 상단 은은한 하이라이트(광택)
+      targetCtx.beginPath();
+      targetCtx.arc(-r * 0.22, -r * 0.25, r * 0.35, 0, Math.PI * 2);
+      targetCtx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+      targetCtx.fill();
+
+      // 선명한 테두리
+      targetCtx.lineWidth = Math.max(2.5, r * 0.08);
+      targetCtx.strokeStyle = a.border;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, r - targetCtx.lineWidth / 2, 0, Math.PI * 2);
+      targetCtx.stroke();
+
+      // 이모지 중앙 배치
+      const fontSize = Math.round(r * 1.32);
+      targetCtx.font = `${fontSize}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillText(a.emoji, 0, r * 0.06);
+
+      targetCtx.restore();
+    }
+
+    // NEXT 미리보기 캔버스 그리기
+    function drawNextPreview() {
+      nextCtx.clearRect(0, 0, nextCanvas.width, nextCanvas.height);
+      const a = ANIMALS[nextAnimalLevel];
+      const scale = Math.min(1, 28 / a.radius);
+      drawAnimalSprite(nextCtx, 40, 40, nextAnimalLevel, 0, scale);
+    }
+
+    // 동물 떨어뜨리기
+    function dropAnimal() {
+      if (!canDrop || isGameOver) return;
+      SoundFX.playDrop();
+      canDrop = false;
+
+      const body = createAnimalBody(aimX, DROP_Y, currentAnimalLevel, true);
+      Matter.World.add(world, body);
+
+      currentAnimalLevel = nextAnimalLevel;
+      nextAnimalLevel = pickRandomStartLevel();
+      drawNextPreview();
+
+      // 0.45초 후 다음 동물 준비
+      setTimeout(() => {
+        if (!isGameOver) canDrop = true;
+      }, 450);
+    }
+
+    // 게임 재시작
+    function resetGame() {
+      score = 0;
+      scoreDisplay.textContent = '0';
+      bestScoreDisplay.textContent = bestScore;
+      isGameOver = false;
+      canDrop = true;
+      dangerTimer = 0;
+      particles = [];
+      mergingIds.clear();
+      gameOverModal.classList.add('hidden');
+
+      initPhysics();
+      currentAnimalLevel = pickRandomStartLevel();
+      nextAnimalLevel = pickRandomStartLevel();
+      aimX = GAME_WIDTH / 2;
+      drawNextPreview();
+    }
+
+    /**
+     * 5. 입력 이벤트 (마우스 & 터치 통합)
+     */
+    function updateAimPosition(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      const rawX = ((clientX - rect.left) / rect.width) * GAME_WIDTH;
+      const r = ANIMALS[currentAnimalLevel].radius;
+      aimX = Math.max(r + 4, Math.min(GAME_WIDTH - r - 4, rawX));
+    }
+
+    canvas.addEventListener('pointermove', (e) => {
+      if (isGameOver) return;
+      updateAimPosition(e.clientX);
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (isGameOver) return;
+      updateAimPosition(e.clientX);
+    });
+
+    canvas.addEventListener('pointerup', (e) => {
+      if (isGameOver) return;
+      updateAimPosition(e.clientX);
+      dropAnimal();
+    });
+
+    // 버튼 이벤트
+    document.getElementById('restart-btn').addEventListener('click', resetGame);
+    document.getElementById('modal-restart-btn').addEventListener('click', resetGame);
+
+    const muteBtn = document.getElementById('mute-btn');
+    const muteIcon = document.getElementById('mute-icon');
+    muteBtn.addEventListener('click', () => {
+      SoundFX.muted = !SoundFX.muted;
+      muteIcon.textContent = SoundFX.muted ? '🔇' : '🔊';
+    });
+
+    /**
+     * 6. 메인 게임 루프 (물리 업데이트 + 렌더링 + 게임오버 판정)
+     */
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = timestamp;
+
+      // 물리 엔진 스텝
+      if (!isGameOver) {
+        Matter.Engine.update(engine, dt * 1000);
+      }
+
+      // 배경 클리어
+      ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+      // 1) 상단 게임 오버 라인 (점선)
+      const isDanger = dangerTimer > 0.2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.setLineDash([8, 6]);
+      ctx.moveTo(0, DANGER_LINE_Y);
+      ctx.lineTo(GAME_WIDTH, DANGER_LINE_Y);
+      ctx.lineWidth = isDanger ? 3 : 2;
+      ctx.strokeStyle = isDanger ? 'rgba(255, 90, 110, 0.9)' : 'rgba(230, 150, 140, 0.5)';
+      ctx.stroke();
+      ctx.restore();
+
+      // 2) 떨어뜨릴 위치 가이드선 & 대기 중인 동물 표시
+      if (canDrop && !isGameOver) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([5, 5]);
+        ctx.moveTo(aimX, DROP_Y);
+        ctx.lineTo(aimX, GAME_HEIGHT);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(180, 140, 120, 0.45)';
+        ctx.stroke();
+        ctx.restore();
+
+        drawAnimalSprite(ctx, aimX, DROP_Y, currentAnimalLevel, 0, 1);
+      }
+
+      // 3) 물리 바디(동물들) 그리기 및 게임오버 라인 체크
+      const bodies = Matter.Composite.allBodies(world);
+      const now = performance.now();
+      let anyAboveLine = false;
+
+      for (let i = 0; i < bodies.length; i++) {
+        const body = bodies[i];
+        if (body.label !== 'animal') continue;
+
+        // 생성 시 부드럽게 커지는 애니메이션
+        if (body.popScale < 1) {
+          body.popScale = Math.min(1, body.popScale + dt * 5.5);
+        }
+
+        drawAnimalSprite(
+          ctx,
+          body.position.x,
+          body.position.y,
+          body.animalLevel,
+          body.angle,
+          body.popScale
+        );
+
+        // 떨어뜨린 지 1.2초 이상 지난 동물만 게임오버 판정
+        if (now - body.createdAt > 1200) {
+          const topEdge = body.position.y - ANIMALS[body.animalLevel].radius;
+          if (topEdge < DANGER_LINE_Y) {
+            anyAboveLine = true;
+          }
+        }
+      }
+
+      // 게임 오버 타이머 처리
+      if (!isGameOver) {
+        if (anyAboveLine) {
+          dangerTimer += dt;
+          if (dangerTimer >= GAME_OVER_SECONDS) {
+            isGameOver = true;
+            finalScoreDisplay.textContent = score;
+            gameOverModal.classList.remove('hidden');
+            SoundFX.playGameOver();
+          }
+        } else {
+          dangerTimer = Math.max(0, dangerTimer - dt * 1.5);
+        }
+      }
+
+      // 4) 합체 파티클 업데이트 및 그리기
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.15;
+        p.life -= dt * 2.2;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // 페이지 로드 후 시작
+    window.onload = function () {
+      setupCanvas();
+      renderEvolutionGuide();
+      resetGame();
+      requestAnimationFrame(gameLoop);
+    };
+
+    window.addEventListener('resize', setupCanvas);
+  </script>
+</body>
+</html>
