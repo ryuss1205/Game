@@ -3,924 +3,714 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Flat-to-Box: 30단계 전개도 추리 퀴즈</title>
+    <title>Flat-to-Box: 3D 전개도 입체도형 추리 퀴즈</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         body {
             font-family: 'Noto Sans KR', sans-serif;
-            background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
             overflow: hidden;
             touch-action: none;
             user-select: none;
         }
         .font-jua { font-family: 'Jua', sans-serif; }
-        #canvas-container {
-            width: 100%;
-            height: 100%;
-            cursor: grab;
-        }
-        #canvas-container:active {
-            cursor: grabbing;
-        }
-        /* 커스텀 슬라이더 */
-        input[type=range] { -webkit-appearance: none; background: transparent; }
-        input[type=range]::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #cbd5e1; }
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%;
-            background: #3b82f6; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
-            margin-top: -6px; cursor: pointer;
-        }
-        .choice-btn {
-            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-        }
-        .choice-btn:active { transform: scale(0.95); }
-        .choice-canvas-wrap {
-            width: 56px;
-            height: 56px;
-            pointer-events: none;
-        }
-        .choice-canvas-wrap canvas {
+        #viewport canvas {
+            display: block;
             width: 100% !important;
             height: 100% !important;
-            display: block;
+        }
+        .choice-canvas {
+            width: 68px !important;
+            height: 68px !important;
+            pointer-events: none;
+        }
+        .btn-shadow {
+            box-shadow: 0 4px 0 rgba(0,0,0,0.12);
+        }
+        .btn-shadow:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.12);
         }
     </style>
 </head>
-<body class="h-screen w-screen flex flex-col">
+<body class="bg-sky-50 h-screen w-screen flex flex-col justify-between">
 
     <!-- 상단 헤더 -->
-    <header class="w-full px-4 py-2.5 bg-white/85 backdrop-blur-md shadow-sm z-20 flex items-center justify-between gap-2">
+    <header class="w-full px-4 py-2.5 bg-white/90 backdrop-blur-md shadow-sm flex items-center justify-between z-10">
         <div class="flex items-center gap-2">
-            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center text-white text-lg shadow">
-                🧩
-            </div>
-            <div>
-                <h1 class="font-jua text-lg sm:text-xl text-slate-800 leading-none">Flat-to-Box 30</h1>
-                <p class="text-[11px] text-slate-500 font-bold">전개도 입체도형 추리 퀴즈</p>
-            </div>
+            <span class="bg-blue-600 text-white font-jua text-sm sm:text-base px-3 py-1 rounded-full" id="stageBadge">1 / 20</span>
+            <h1 class="font-jua text-lg sm:text-xl text-slate-800">이 전개도를 접으면 어떤 모양일까요?</h1>
         </div>
-
-        <div class="flex items-center gap-2">
-            <button onclick="openStageModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs sm:text-sm transition flex items-center gap-1">
-                📋 스테이지 <span id="stage-badge" class="text-blue-600">1/30</span>
+        <div class="flex items-center gap-3">
+            <span class="hidden sm:inline-flex items-center gap-1 text-sm font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                ⭐ 점수: <span id="scoreText" class="text-blue-600">0</span>
+            </span>
+            <button onclick="toggleStageModal()" class="text-xs sm:text-sm font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl transition">
+                단계 선택
             </button>
-            <div class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 font-jua text-sm flex items-center gap-1">
-                ⭐ <span id="score-text">0</span>
-            </div>
         </div>
     </header>
 
-    <!-- 질문 배너 -->
-    <div class="w-full px-4 pt-2.5 z-10 flex justify-center pointer-events-none">
-        <div id="question-box" class="pointer-events-auto bg-white/95 backdrop-blur border-2 border-blue-200 px-4 py-2 rounded-2xl shadow-md flex items-center gap-2.5 max-w-xl transition-all">
-            <span id="q-icon" class="text-xl">🤔</span>
-            <p id="q-text" class="text-xs sm:text-sm font-bold text-slate-700">
-                이 전개도를 접으면 어떤 입체도형이 될까요? <span class="text-blue-600">(드래그해 돌려보세요!)</span>
-            </p>
+    <!-- 중앙 3D 뷰포트 -->
+    <main class="relative flex-1 w-full overflow-hidden" id="viewport">
+        <!-- 좌상단 조작 안내 -->
+        <div class="absolute top-3 left-3 bg-white/80 backdrop-blur px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold text-slate-600 shadow-sm pointer-events-none">
+            🖱️ 드래그/터치: 회전 · 휠: 확대/축소
         </div>
-    </div>
 
-    <!-- 3D 뷰포트 -->
-    <main class="relative flex-1 w-full overflow-hidden">
-        <div id="canvas-container"></div>
+        <!-- 우상단 X-Ray 투명도 조절 -->
+        <div class="absolute top-3 right-3 bg-white/85 backdrop-blur px-3 py-2 rounded-xl shadow-sm flex flex-col items-center gap-1">
+            <label for="opacitySlider" class="text-[11px] font-bold text-slate-600">속 보기 (투명도)</label>
+            <input type="range" id="opacitySlider" min="0.25" max="1" step="0.05" value="0.92" class="w-24 sm:w-28 accent-blue-600 cursor-pointer">
+        </div>
 
-        <!-- 좌측 하단 컨트롤: 속 들여다보기(X-Ray) & 각도 초기화 -->
-        <div class="absolute bottom-3 left-3 bg-white/85 backdrop-blur-md p-2.5 rounded-2xl shadow border border-slate-200/80 flex flex-col gap-1.5 w-36 sm:w-44 z-10">
-            <div class="flex items-center justify-between text-[11px] font-bold text-slate-600">
-                <span>🔍 투명도 (X-Ray)</span>
-                <span id="opacity-val">92%</span>
-            </div>
-            <input type="range" id="opacity-slider" min="25" max="100" value="92" oninput="setOpacity(this.value)">
-            <button onclick="resetCamera()" class="text-[11px] font-bold text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 py-1 rounded-lg transition">
-                🔄 각도 초기화
+        <!-- 우하단 힌트 및 접기 컨트롤 -->
+        <div class="absolute bottom-3 right-3 flex flex-wrap justify-end gap-2">
+            <button onclick="resetView()" class="bg-white/90 hover:bg-white text-slate-700 font-bold text-xs sm:text-sm px-3 py-2 rounded-xl shadow border border-slate-200 transition">
+                🔄 시점 초기화
+            </button>
+            <button onclick="stepFoldHint()" id="hintBtn" class="bg-amber-400 hover:bg-amber-500 text-amber-950 font-jua text-sm sm:text-base px-4 py-2 rounded-xl btn-shadow transition">
+                💡 한 면씩 접기 (<span id="hintProgress">0/0</span>)
+            </button>
+            <button onclick="toggleAllFold()" id="foldAllBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-jua text-sm sm:text-base px-4 py-2 rounded-xl btn-shadow transition">
+                📦 모두 접기
             </button>
         </div>
 
-        <!-- 우측 하단 힌트 & 접기 컨트롤 -->
-        <div class="absolute bottom-3 right-3 flex flex-col gap-2 z-10">
-            <button onclick="stepFoldHint()" id="hint-btn" class="px-4 py-2.5 rounded-2xl bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-white font-jua text-sm sm:text-base shadow-lg shadow-amber-200 active:scale-95 transition flex items-center gap-1.5">
-                💡 한 면씩 접기 힌트 (<span id="hint-count">0/0</span>)
-            </button>
-            <div class="flex gap-1.5">
-                <button onclick="foldAll(false)" class="flex-1 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-slate-100 text-slate-700 font-bold text-xs shadow border border-slate-200">
-                    📖 모두 펴기
-                </button>
-                <button onclick="foldAll(true)" class="flex-1 px-3 py-1.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs shadow">
-                    📦 모두 접기
-                </button>
-            </div>
+        <!-- 피드백 메시지 배너 -->
+        <div id="feedbackBanner" class="hidden absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-6 py-4 rounded-3xl shadow-2xl text-center pointer-events-none transition-all duration-300 z-20">
+            <div id="feedbackEmoji" class="text-4xl mb-1">🎉</div>
+            <div id="feedbackTitle" class="font-jua text-2xl text-white">정답입니다!</div>
+            <div id="feedbackSub" class="text-sm text-white/90 mt-1"></div>
         </div>
     </main>
 
-    <!-- 하단 보기(객관식) 패널 -->
-    <footer class="w-full p-3 bg-white/95 backdrop-blur-md border-t border-slate-200 z-20">
-        <div id="choices-container" class="max-w-3xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
-            <!-- JS로 4지선다 버튼 생성 -->
-        </div>
-        <div id="next-bar" class="hidden max-w-3xl mx-auto mt-2 flex items-center justify-between bg-emerald-50 border border-emerald-200 px-4 py-2 rounded-2xl">
-            <div class="flex items-center gap-2">
-                <span class="text-xl">🎉</span>
-                <span id="next-desc" class="text-xs sm:text-sm font-bold text-emerald-800">정답입니다!</span>
-            </div>
-            <button onclick="nextStage()" class="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-jua text-sm shadow active:scale-95 transition">
-                다음 문제 →
-            </button>
+    <!-- 하단 4지선다 3D 보기 패널 -->
+    <footer class="w-full bg-white/95 backdrop-blur-md border-t border-slate-200 p-3 sm:p-4 z-10">
+        <div class="max-w-4xl mx-auto grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3" id="choicesContainer">
+            <!-- JS로 4개의 3D 미니 프리뷰 보기 버튼 생성 -->
         </div>
     </footer>
 
-    <!-- 30개 스테이지 선택 모달 -->
-    <div id="stage-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[82vh] flex flex-col overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h2 class="font-jua text-xl text-slate-800">📋 30개 전개도 스테이지 선택</h2>
-                <button onclick="closeStageModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+    <!-- 단계 선택 모달 -->
+    <div id="stageModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-30 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[80vh] flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="font-jua text-xl text-slate-800">20개 입체도형 스테이지 선택</h2>
+                <button onclick="toggleStageModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl px-2">✕</button>
             </div>
-            <div id="stage-grid" class="p-4 overflow-y-auto grid grid-cols-3 sm:grid-cols-5 gap-2.5">
-                <!-- 30개 버튼 동적 생성 -->
-            </div>
+            <div class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-4 gap-2" id="stageListContainer"></div>
         </div>
     </div>
 
     <script>
-        /**
-         * 효과음 (Web Audio API)
-         */
-        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        function playSound(type) {
-            try {
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-                const osc = audioCtx.createOscillator();
-                const gain = audioCtx.createGain();
-                osc.connect(gain);
-                gain.connect(audioCtx.destination);
-                const now = audioCtx.currentTime;
-                if (type === 'fold') {
-                    osc.type = 'triangle';
-                    osc.frequency.setValueAtTime(240, now);
-                    osc.frequency.exponentialRampToValueAtTime(420, now + 0.08);
-                    gain.gain.setValueAtTime(0.12, now);
-                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
-                    osc.start(now); osc.stop(now + 0.1);
-                } else if (type === 'correct') {
-                    osc.type = 'sine';
-                    osc.frequency.setValueAtTime(523.25, now);
-                    osc.frequency.setValueAtTime(659.25, now + 0.09);
-                    osc.frequency.setValueAtTime(783.99, now + 0.18);
-                    gain.gain.setValueAtTime(0.15, now);
-                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
-                    osc.start(now); osc.stop(now + 0.4);
-                } else if (type === 'wrong') {
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(190, now);
-                    osc.frequency.linearRampToValueAtTime(130, now + 0.2);
-                    gain.gain.setValueAtTime(0.1, now);
-                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
-                    osc.start(now); osc.stop(now + 0.22);
-                }
-            } catch (e) {}
+        // ============================================================
+        // 1. 고유한 20가지 입체도형 스테이지 정의
+        //    (정다면체 5종 + 직육면체 1종 + 각기둥 8종 + 각뿔 6종)
+        // ============================================================
+        const STAGES = [
+            // 정다면체 5종
+            { name: "정사면체", type: "tetrahedron", category: "정다면체" },
+            { name: "정육면체", type: "cube", category: "정다면체" },
+            { name: "정팔면체", type: "octahedron", category: "정다면체" },
+            { name: "정십이면체", type: "dodecahedron", category: "정다면체" },
+            { name: "정이십면체", type: "icosahedron", category: "정다면체" },
+            // 직육면체 1종
+            { name: "직육면체", type: "cuboid", category: "각기둥" },
+            // 각기둥 8종
+            { name: "삼각기둥", type: "prism", sides: 3, category: "각기둥" },
+            { name: "오각기둥", type: "prism", sides: 5, category: "각기둥" },
+            { name: "육각기둥", type: "prism", sides: 6, category: "각기둥" },
+            { name: "칠각기둥", type: "prism", sides: 7, category: "각기둥" },
+            { name: "팔각기둥", type: "prism", sides: 8, category: "각기둥" },
+            { name: "구각기둥", type: "prism", sides: 9, category: "각기둥" },
+            { name: "십각기둥", type: "prism", sides: 10, category: "각기둥" },
+            { name: "십이각기둥", type: "prism", sides: 12, category: "각기둥" },
+            // 각뿔 6종
+            { name: "사각뿔", type: "pyramid", sides: 4, category: "각뿔" },
+            { name: "오각뿔", type: "pyramid", sides: 5, category: "각뿔" },
+            { name: "육각뿔", type: "pyramid", sides: 6, category: "각뿔" },
+            { name: "칠각뿔", type: "pyramid", sides: 7, category: "각뿔" },
+            { name: "팔각뿔", type: "pyramid", sides: 8, category: "각뿔" },
+            { name: "구각뿔", type: "pyramid", sides: 9, category: "각뿔" }
+        ];
+
+        // 모든 도형과 객관식 보기 색상을 단일 블루 톤으로 통일 (색깔 힌트 제거)
+        const UNIFIED_COLOR = 0x3b82f6;
+        const UNIFIED_EDGE_COLOR = 0xffffff;
+
+        let currentStageIndex = 0;
+        let score = 0;
+        let solvedSet = new Set();
+
+        // Three.js 메인 뷰포트 상태
+        let scene, camera, renderer, rootGroup;
+        let faceNodes = []; // BFS로 연결된 접기 힌지 노드 목록
+        let materialsList = [];
+        let choicePreviews = [];
+        let isDragging = false;
+        let prevPointer = { x: 0, y: 0 };
+        let camSpherical = { theta: 0.7, phi: 0.9, radius: 6.2 };
+        let isAllFolded = false;
+        let isTransitioning = false;
+
+        // ============================================================
+        // 2. 초기화 및 메인 루프
+        // ============================================================
+        function init() {
+            const container = document.getElementById('viewport');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xf0f9ff);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            container.appendChild(renderer.domElement);
+
+            // 조명 설정 (단일 색상에서도 면의 입체감이 잘 드러나도록 배치)
+            const hemi = new THREE.HemisphereLight(0xffffff, 0x93c5fd, 0.85);
+            scene.add(hemi);
+
+            const dir1 = new THREE.DirectionalLight(0xffffff, 0.8);
+            dir1.position.set(6, 10, 7);
+            scene.add(dir1);
+
+            const dir2 = new THREE.DirectionalLight(0xdbeafe, 0.45);
+            dir2.position.set(-6, -4, -6);
+            scene.add(dir2);
+
+            rootGroup = new THREE.Group();
+            scene.add(rootGroup);
+
+            // 투명도 슬라이더 연결
+            document.getElementById('opacitySlider').addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                materialsList.forEach(mat => {
+                    mat.opacity = val;
+                    mat.transparent = val < 0.99;
+                });
+            });
+
+            // 포인터 / 터치 회전 및 줌 이벤트
+            const dom = renderer.domElement;
+            dom.addEventListener('pointerdown', (e) => {
+                isDragging = true;
+                prevPointer = { x: e.clientX, y: e.clientY };
+                dom.setPointerCapture(e.pointerId);
+            });
+            dom.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                const dx = e.clientX - prevPointer.x;
+                const dy = e.clientY - prevPointer.y;
+                camSpherical.theta -= dx * 0.008;
+                camSpherical.phi = Math.max(0.15, Math.min(Math.PI - 0.15, camSpherical.phi - dy * 0.008));
+                prevPointer = { x: e.clientX, y: e.clientY };
+                updateCameraPosition();
+            });
+            dom.addEventListener('pointerup', () => isDragging = false);
+            dom.addEventListener('pointercancel', () => isDragging = false);
+            dom.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                camSpherical.radius = Math.max(2.5, Math.min(18, camSpherical.radius + e.deltaY * 0.005));
+                updateCameraPosition();
+            }, { passive: false });
+
+            window.addEventListener('resize', onResize);
+
+            buildStageListModal();
+            loadStage(0);
+            animate();
         }
 
-        /**
-         * Three.js 씬 설정
-         */
-        const container = document.getElementById('canvas-container');
-        const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
-        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setSize(container.clientWidth, container.clientHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        container.appendChild(renderer.domElement);
-
-        // 조명
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.78);
-        scene.add(ambientLight);
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
-        dirLight.position.set(5, 10, 7);
-        scene.add(dirLight);
-        const backLight = new THREE.DirectionalLight(0xbae6fd, 0.4);
-        backLight.position.set(-5, -4, -6);
-        scene.add(backLight);
-
-        // 월드 그룹 (드래그 회전 대상)
-        const worldGroup = new THREE.Group();
-        scene.add(worldGroup);
-
-        // 카메라 궤도 상태
-        let rotX = 0.82;
-        let rotY = -0.35;
-        let camDist = 6.2;
-        let isDragging = false;
-        let prevX = 0, prevY = 0;
-
-        function updateWorldTransform() {
-            worldGroup.rotation.x = rotX;
-            worldGroup.rotation.y = rotY;
-            camera.position.set(0, 0, camDist);
+        function updateCameraPosition() {
+            const { theta, phi, radius } = camSpherical;
+            camera.position.set(
+                radius * Math.sin(phi) * Math.sin(theta),
+                radius * Math.cos(phi),
+                radius * Math.sin(phi) * Math.cos(theta)
+            );
             camera.lookAt(0, 0, 0);
         }
-        function resetCamera() {
-            rotX = 0.82;
-            rotY = -0.35;
-            updateWorldTransform();
-        }
-        updateWorldTransform();
 
-        // 마우스/터치 드래그 이벤트
-        function onDown(e) {
-            isDragging = true;
-            const p = e.touches ? e.touches[0] : e;
-            prevX = p.clientX; prevY = p.clientY;
+        function resetView() {
+            camSpherical = { theta: 0.7, phi: 0.9, radius: getDefaultRadius(STAGES[currentStageIndex]) };
+            updateCameraPosition();
         }
-        function onMove(e) {
-            if (!isDragging) return;
-            const p = e.touches ? e.touches[0] : e;
-            const dx = p.clientX - prevX;
-            const dy = p.clientY - prevY;
-            rotY += dx * 0.008;
-            rotX = Math.max(-1.4, Math.min(1.5, rotX + dy * 0.008));
-            prevX = p.clientX; prevY = p.clientY;
-            updateWorldTransform();
-        }
-        function onUp() { isDragging = false; }
-        container.addEventListener('mousedown', onDown);
-        window.addEventListener('mousemove', onMove);
-        window.addEventListener('mouseup', onUp);
-        container.addEventListener('touchstart', onDown, { passive: true });
-        window.addEventListener('touchmove', onMove, { passive: true });
-        window.addEventListener('touchend', onUp);
-        container.addEventListener('wheel', (e) => {
-            camDist = Math.max(3.0, Math.min(14.0, camDist + e.deltaY * 0.004));
-            updateWorldTransform();
-        }, { passive: true });
 
-        window.addEventListener('resize', () => {
+        function getDefaultRadius(stage) {
+            if (stage.type === 'dodecahedron' || stage.type === 'icosahedron') return 8.2;
+            if (stage.sides && stage.sides >= 9) return 7.6;
+            return 6.2;
+        }
+
+        function onResize() {
+            const container = document.getElementById('viewport');
+            if (!container || !renderer) return;
             camera.aspect = container.clientWidth / container.clientHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(container.clientWidth, container.clientHeight);
-        });
+        }
 
-        /**
-         * 다각형 전개도 빌더 (정확한 이면각 & 힌지 회전 기반)
-         */
-        let currentOpacity = 0.92;
-        let activeHinges = []; // [{ pivot, targetAngle, currentAngle, axis, isFolded }]
-        let faceMaterials = [];
-
-        function createPolyGeometry(sides, sideLen) {
-            const R = sideLen / (2 * Math.sin(Math.PI / sides));
-            const shape = new THREE.Shape();
-            const offsetAngle = Math.PI / sides - Math.PI / 2;
-            const pts = [];
-            for (let i = 0; i < sides; i++) {
-                const a = offsetAngle + (i * 2 * Math.PI) / sides;
-                const x = R * Math.cos(a);
-                const y = R * Math.sin(a);
-                pts.push(new THREE.Vector2(x, y));
-                if (i === 0) shape.moveTo(x, y);
-                else shape.lineTo(x, y);
+        // ============================================================
+        // 3. 원본 3D 지오메트리 생성기 (정답 프리뷰 & 자동 전개도 공용)
+        // ============================================================
+        function createBaseGeometry(stage) {
+            if (stage.type === 'tetrahedron') return new THREE.TetrahedronGeometry(1.35);
+            if (stage.type === 'cube') return new THREE.BoxGeometry(1.6, 1.6, 1.6);
+            if (stage.type === 'octahedron') return new THREE.OctahedronGeometry(1.35);
+            if (stage.type === 'dodecahedron') return new THREE.DodecahedronGeometry(1.25);
+            if (stage.type === 'icosahedron') return new THREE.IcosahedronGeometry(1.25);
+            if (stage.type === 'cuboid') return new THREE.BoxGeometry(2.2, 1.1, 1.3);
+            if (stage.type === 'prism') {
+                return new THREE.CylinderGeometry(1.05, 1.05, 1.65, stage.sides);
             }
-            shape.closePath();
-            return { geom: new THREE.ShapeGeometry(shape), pts, R };
+            if (stage.type === 'pyramid') {
+                return new THREE.ConeGeometry(1.25, 1.75, stage.sides);
+            }
+            return new THREE.BoxGeometry(1.5, 1.5, 1.5);
         }
 
-        function createRectGeometry(w, h) {
-            const hw = w / 2, hh = h / 2;
-            const shape = new THREE.Shape();
-            const pts = [
-                new THREE.Vector2(-hw, -hh),
-                new THREE.Vector2(hw, -hh),
-                new THREE.Vector2(hw, hh),
-                new THREE.Vector2(-hw, hh)
-            ];
-            shape.moveTo(-hw, -hh);
-            shape.lineTo(hw, -hh);
-            shape.lineTo(hw, hh);
-            shape.lineTo(-hw, hh);
-            shape.closePath();
-            return { geom: new THREE.ShapeGeometry(shape), pts };
+        // ============================================================
+        // 4. 범용 3D 전개도 자동 생성 엔진 (공평면 병합 + BFS Spanning Tree)
+        //    - 어떤 볼록 다면체든 오차 0%로 펼쳐지고 완벽하게 접힙니다.
+        // ============================================================
+        function vKey(v) {
+            return `${Math.round(v.x * 1000)}_${Math.round(v.y * 1000)}_${Math.round(v.z * 1000)}`;
         }
 
-        function createTriGeometry(base, height) {
-            const shape = new THREE.Shape();
-            const pts = [
-                new THREE.Vector2(-base / 2, 0),
-                new THREE.Vector2(base / 2, 0),
-                new THREE.Vector2(0, height)
-            ];
-            shape.moveTo(pts[0].x, pts[0].y);
-            shape.lineTo(pts[1].x, pts[1].y);
-            shape.lineTo(pts[2].x, pts[2].y);
-            shape.closePath();
-            return { geom: new THREE.ShapeGeometry(shape), pts };
+        function nKey(n) {
+            return `${Math.round(n.x * 100)}_${Math.round(n.y * 100)}_${Math.round(n.z * 100)}`;
         }
 
-        function makeFaceMesh(geom, colorHex) {
-            const mat = new THREE.MeshStandardMaterial({
-                color: colorHex,
-                side: THREE.DoubleSide,
-                transparent: true,
-                opacity: currentOpacity,
-                roughness: 0.45,
-                metalness: 0.05
+        function edgeKey(a, b) {
+            return a < b ? `${a}|${b}` : `${b}|${a}`;
+        }
+
+        function buildAutoUnfoldedNet(rawGeo) {
+            const nonIdx = rawGeo.index ? rawGeo.toNonIndexed() : rawGeo.clone();
+            const posAttr = nonIdx.attributes.position;
+            const triCount = posAttr.count / 3;
+
+            // 1) 삼각형을 추출하고 동일 평면(법선+거리) 기준으로 다각형 면(Face)으로 그룹핑
+            const faceMap = new Map();
+            const faces = [];
+
+            for (let i = 0; i < triCount; i++) {
+                const a = new THREE.Vector3().fromBufferAttribute(posAttr, i * 3);
+                const b = new THREE.Vector3().fromBufferAttribute(posAttr, i * 3 + 1);
+                const c = new THREE.Vector3().fromBufferAttribute(posAttr, i * 3 + 2);
+
+                const e1 = new THREE.Vector3().subVectors(b, a);
+                const e2 = new THREE.Vector3().subVectors(c, a);
+                const normal = new THREE.Vector3().crossVectors(e1, e2);
+                if (normal.lengthSq() < 1e-8) continue;
+                normal.normalize();
+
+                const d = Math.round(normal.dot(a) * 100);
+                const key = `${nKey(normal)}_${d}`;
+
+                if (!faceMap.has(key)) {
+                    const f = {
+                        id: faces.length,
+                        normal: normal.clone(),
+                        triangles: [],
+                        edgeKeys: new Set(),
+                        edgeVerts: new Map(),
+                        centroid: new THREE.Vector3()
+                    };
+                    faceMap.set(key, f);
+                    faces.push(f);
+                }
+                const f = faceMap.get(key);
+                f.triangles.push([a, b, c]);
+
+                const pairs = [[a, b], [b, c], [c, a]];
+                for (const [p1, p2] of pairs) {
+                    const k1 = vKey(p1);
+                    const k2 = vKey(p2);
+                    if (k1 === k2) continue;
+                    const ek = edgeKey(k1, k2);
+                    // 같은 면 내부 대각선은 제거, 외곽 모서리만 보존
+                    if (f.edgeKeys.has(ek)) {
+                        f.edgeKeys.delete(ek);
+                        f.edgeVerts.delete(ek);
+                    } else {
+                        f.edgeKeys.add(ek);
+                        f.edgeVerts.set(ek, [p1.clone(), p2.clone()]);
+                    }
+                }
+            }
+
+            // 면 중심 계산
+            faces.forEach(f => {
+                let count = 0;
+                f.triangles.forEach(tri => {
+                    tri.forEach(v => { f.centroid.add(v); count++; });
+                });
+                if (count > 0) f.centroid.divideScalar(count);
             });
-            faceMaterials.push(mat);
-            const mesh = new THREE.Mesh(geom, mat);
-            const edges = new THREE.EdgesGeometry(geom);
-            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 }));
-            line.position.z = 0.002;
-            mesh.add(line);
-            const lineBack = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x334155, transparent: true, opacity: 0.35 }));
-            lineBack.position.z = -0.002;
-            mesh.add(lineBack);
-            return mesh;
-        }
 
-        const PALETTE = [0x3b82f6, 0x10b981, 0xf59e0b, 0xef4444, 0x8b5cf6, 0x06b6d4, 0xec4899, 0x6366f1];
-        const UNIFORM_COLOR = 0x3b82f6; // 모든 문제 도형 및 보기 3D 프리뷰를 동일한 색상으로 통일
-
-        function clearSceneNet() {
-            while (worldGroup.children.length > 0) {
-                worldGroup.remove(worldGroup.children[0]);
-            }
-            activeHinges = [];
-            faceMaterials = [];
-        }
-
-        /**
-         * 도형 타입별 3D 전개도 생성기
-         */
-        function buildNet(cfg) {
-            clearSceneNet();
-            const root = new THREE.Group();
-            worldGroup.add(root);
-
-            if (cfg.type === 'cube_net') {
-                // 정육면체 다양한 전개도 (그리드 좌표 트리)
-                const s = 1.0;
-                const { geom } = createRectGeometry(s, s);
-                const coords = cfg.cells; // [[x, y], ...]
-                const map = new Map();
-                coords.forEach(([x, y], i) => map.set(`${x},${y}`, { x, y, i, visited: false }));
-
-                const start = map.get(`${coords[0][0]},${coords[0][1]}`);
-                start.visited = true;
-                const rootMesh = makeFaceMesh(geom, UNIFORM_COLOR);
-                root.add(rootMesh);
-
-                function attach(node, parentObj) {
-                    const dirs = [
-                        { dx: 0, dy: 1, pos: [0, s/2, 0], childPos: [0, s/2, 0], axis: 'x', angle: Math.PI / 2 },
-                        { dx: 0, dy: -1, pos: [0, -s/2, 0], childPos: [0, -s/2, 0], axis: 'x', angle: -Math.PI / 2 },
-                        { dx: 1, dy: 0, pos: [s/2, 0, 0], childPos: [s/2, 0, 0], axis: 'y', angle: -Math.PI / 2 },
-                        { dx: -1, dy: 0, pos: [-s/2, 0, 0], childPos: [-s/2, 0, 0], axis: 'y', angle: Math.PI / 2 }
-                    ];
-                    dirs.forEach(d => {
-                        const key = `${node.x + d.dx},${node.y + d.dy}`;
-                        const next = map.get(key);
-                        if (next && !next.visited) {
-                            next.visited = true;
-                            const pivot = new THREE.Group();
-                            pivot.position.set(d.pos[0], d.pos[1], 0);
-                            parentObj.add(pivot);
-
-                            const mesh = makeFaceMesh(geom, UNIFORM_COLOR);
-                            mesh.position.set(d.childPos[0], d.childPos[1], 0);
-                            pivot.add(mesh);
-
-                            activeHinges.push({ pivot, targetAngle: d.angle, currentAngle: 0, axis: d.axis, isFolded: false });
-                            attach(next, mesh);
+            // 2) 공유 모서리로 인접 면(Adjacency) 탐색
+            const adj = faces.map(() => []);
+            for (let i = 0; i < faces.length; i++) {
+                for (let j = i + 1; j < faces.length; j++) {
+                    for (const ek of faces[i].edgeKeys) {
+                        if (faces[j].edgeKeys.has(ek)) {
+                            const [p1, p2] = faces[i].edgeVerts.get(ek);
+                            adj[i].push({ to: j, p1, p2 });
+                            adj[j].push({ to: i, p1, p2 });
+                            break;
                         }
-                    });
+                    }
                 }
-                attach(start, rootMesh);
-                root.position.set(0, -0.2, 0);
-                camDist = 6.8;
             }
-            else if (cfg.type === 'prism') {
-                // n각기둥 (정삼각기둥, 사각기둥, 정오각기둥, 정육각기둥 등)
-                const n = cfg.sides;
-                const sideLen = n >= 6 ? 0.72 : (n === 5 ? 0.85 : 1.0);
-                const h = cfg.height || 1.25;
-                const foldAngle = (2 * Math.PI) / n;
-                const { geom: baseGeom, pts: basePts, R } = createPolyGeometry(n, sideLen);
-                const { geom: rectGeom } = createRectGeometry(sideLen, h);
 
-                // 바닥 옆면(기준)
-                const rootMesh = makeFaceMesh(rectGeom, UNIFORM_COLOR);
-                root.add(rootMesh);
+            // 3) BFS로 신장 트리 생성 (가장 아래쪽 면을 기준면(Root)으로 선택)
+            let rootIdx = 0;
+            let minY = Infinity;
+            faces.forEach((f, idx) => {
+                if (f.centroid.y < minY) {
+                    minY = f.centroid.y;
+                    rootIdx = idx;
+                }
+            });
 
-                // 왼쪽으로 이어지는 옆면들
-                let parentL = rootMesh;
-                for (let i = 1; i < n; i++) {
+            const visited = new Set([rootIdx]);
+            const queue = [rootIdx];
+            const nodeObjects = new Map();
+            const opacityVal = parseFloat(document.getElementById('opacitySlider').value);
+
+            function createFaceVisual(f) {
+                const group = new THREE.Group();
+                const geo = new THREE.BufferGeometry();
+                const verts = [];
+                f.triangles.forEach(tri => {
+                    tri.forEach(v => verts.push(v.x, v.y, v.z));
+                });
+                geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+                geo.computeVertexNormals();
+
+                const mat = new THREE.MeshStandardMaterial({
+                    color: UNIFIED_COLOR,
+                    side: THREE.DoubleSide,
+                    roughness: 0.45,
+                    metalness: 0.08,
+                    transparent: opacityVal < 0.99,
+                    opacity: opacityVal,
+                    polygonOffset: true,
+                    polygonOffsetFactor: 1,
+                    polygonOffsetUnits: 1
+                });
+                materialsList.push(mat);
+
+                const mesh = new THREE.Mesh(geo, mat);
+                group.add(mesh);
+
+                // 외곽선(접선) 강조
+                const lineVerts = [];
+                f.edgeVerts.forEach(([p1, p2]) => {
+                    lineVerts.push(p1.x, p1.y, p1.z, p2.x, p2.y, p2.z);
+                });
+                const lineGeo = new THREE.BufferGeometry();
+                lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(lineVerts, 3));
+                const lineMat = new THREE.LineBasicMaterial({ color: UNIFIED_EDGE_COLOR, linewidth: 2 });
+                group.add(new THREE.LineSegments(lineGeo, lineMat));
+
+                return group;
+            }
+
+            const rootVisual = createFaceVisual(faces[rootIdx]);
+            rootGroup.add(rootVisual);
+            nodeObjects.set(rootIdx, rootVisual);
+
+            faceNodes = [];
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                const parentObj = nodeObjects.get(curr);
+                const parentFace = faces[curr];
+
+                for (const edge of adj[curr]) {
+                    if (visited.has(edge.to)) continue;
+                    visited.add(edge.to);
+                    queue.push(edge.to);
+
+                    const childFace = faces[edge.to];
+                    const mid = new THREE.Vector3().addVectors(edge.p1, edge.p2).multiplyScalar(0.5);
+                    const axis = new THREE.Vector3().subVectors(edge.p2, edge.p1).normalize();
+
+                    // 이면각 계산: 두 외향 법선이 이루는 각도 (평면으로 펼칠 때 회전할 각)
+                    const dot = Math.max(-1, Math.min(1, parentFace.normal.dot(childFace.normal)));
+                    const angle = Math.acos(dot);
+
+                    // 회전 부호 결정 (두 법선 외적이 axis와 같은 방향인지 확인)
+                    const cross = new THREE.Vector3().crossVectors(parentFace.normal, childFace.normal);
+                    const sign = cross.dot(axis) >= 0 ? -1 : 1;
+                    const unfoldAngle = sign * angle;
+
+                    // 힌지 피벗 그룹 생성 (모서리 중점 기준 회전)
                     const pivot = new THREE.Group();
-                    pivot.position.set(sideLen / 2, 0, 0);
-                    parentL.add(pivot);
+                    pivot.position.copy(mid);
+                    parentObj.add(pivot);
 
-                    const mesh = makeFaceMesh(rectGeom, UNIFORM_COLOR);
-                    mesh.position.set(sideLen / 2, 0, 0);
-                    pivot.add(mesh);
-                    activeHinges.push({ pivot, targetAngle: -foldAngle, currentAngle: 0, axis: 'y', isFolded: false });
-                    parentL = mesh;
+                    const childVisual = createFaceVisual(childFace);
+                    childVisual.position.copy(mid).negate();
+                    pivot.add(childVisual);
+
+                    // 초기 상태는 평면으로 완전히 펼쳐진 상태 (unfoldAngle)
+                    const node = {
+                        pivot,
+                        axis,
+                        unfoldAngle,
+                        currentAngle: unfoldAngle,
+                        targetAngle: unfoldAngle,
+                        folded: false
+                    };
+                    pivot.quaternion.setFromAxisAngle(axis, unfoldAngle);
+                    faceNodes.push(node);
+                    nodeObjects.set(edge.to, childVisual);
                 }
-
-                // 윗면 & 아랫면 (정n각형)
-                const apothem = R * Math.cos(Math.PI / n);
-                const topPivot = new THREE.Group();
-                topPivot.position.set(0, h / 2, 0);
-                rootMesh.add(topPivot);
-                const topMesh = makeFaceMesh(baseGeom, UNIFORM_COLOR);
-                topMesh.position.set(0, apothem, 0);
-                topPivot.add(topMesh);
-                activeHinges.push({ pivot: topPivot, targetAngle: Math.PI / 2, currentAngle: 0, axis: 'x', isFolded: false });
-
-                const botPivot = new THREE.Group();
-                botPivot.position.set(0, -h / 2, 0);
-                rootMesh.add(botPivot);
-                const botMesh = makeFaceMesh(baseGeom, UNIFORM_COLOR);
-                botMesh.rotation.z = Math.PI;
-                botMesh.position.set(0, -apothem, 0);
-                botPivot.add(botMesh);
-                activeHinges.push({ pivot: botPivot, targetAngle: -Math.PI / 2, currentAngle: 0, axis: 'x', isFolded: false });
-
-                root.position.set(-sideLen * 0.8, 0, 0);
-                camDist = 6.8 + n * 0.35;
-            }
-            else if (cfg.type === 'pyramid') {
-                // n각뿔 (정사면체, 사각뿔, 오각뿔, 육각뿔 등)
-                const n = cfg.sides;
-                const sideLen = n >= 6 ? 0.85 : 1.15;
-                const { geom: baseGeom, pts: basePts, R } = createPolyGeometry(n, sideLen);
-                const apothem = R * Math.cos(Math.PI / n);
-                const triH = cfg.isRegularTetra ? sideLen * Math.sqrt(3) / 2 : sideLen * 1.15;
-                // 정확한 이면각 계산: 바닥면과 옆면이 이루는 각도 (보각)
-                const dihedral = Math.PI - Math.acos(Math.min(0.99, apothem / triH));
-
-                const { geom: triGeom } = createTriGeometry(sideLen, triH);
-                const baseMesh = makeFaceMesh(baseGeom, UNIFORM_COLOR);
-                root.add(baseMesh);
-
-                for (let i = 0; i < n; i++) {
-                    const p1 = basePts[i];
-                    const p2 = basePts[(i + 1) % n];
-                    const mid = new THREE.Vector2().addVectors(p1, p2).multiplyScalar(0.5);
-                    // 밑면 중심에서 변의 중점을 향하는 바깥쪽 법선 방향 각도
-                    const outwardAngle = Math.atan2(mid.y, mid.x);
-
-                    // 1단계: 변의 중점에 위치시키고 변과 나란히 정렬하는 고정 홀더
-                    const hingeHolder = new THREE.Group();
-                    hingeHolder.position.set(mid.x, mid.y, 0);
-                    hingeHolder.rotation.z = outwardAngle - Math.PI / 2;
-                    baseMesh.add(hingeHolder);
-
-                    // 2단계: 순수하게 로컬 X축으로만 접히는 힌지 피벗 (Euler 순서 충돌 방지)
-                    const pivot = new THREE.Group();
-                    hingeHolder.add(pivot);
-
-                    const triMesh = makeFaceMesh(triGeom, UNIFORM_COLOR);
-                    pivot.add(triMesh);
-                    activeHinges.push({ pivot, targetAngle: dihedral, currentAngle: 0, axis: 'x', isFolded: false });
-                }
-                camDist = 6.2;
-            }
-            else if (cfg.type === 'octahedron') {
-                // 정팔면체: 2중 홀더 구조로 정확한 2면각(70.53도)으로 맞물리도록 구현
-                const s = 1.05;
-                const h = s * Math.sqrt(3) / 2;
-                const dihedral = Math.PI - Math.acos(-1 / 3); // ~70.53도
-                const { geom: triGeom } = createTriGeometry(s, h);
-
-                // 중심 기준 삼각형 (변이 x축 위에 놓인 정삼각형)
-                const baseMesh = makeFaceMesh(triGeom, UNIFORM_COLOR);
-                root.add(baseMesh);
-
-                // 삼각형의 한 변에 새 삼각형을 정확히 붙이는 헬퍼 함수 (Euler 충돌 방지)
-                function attachTriToEdge(parentMesh, p1, p2, angleDir) {
-                    const mid = new THREE.Vector2().addVectors(p1, p2).multiplyScalar(0.5);
-                    // 부모 삼각형의 중심(0, h/3)에서 변의 중점을 향하는 바깥쪽 각도
-                    const outAngle = Math.atan2(mid.y - h / 3, mid.x);
-
-                    const holder = new THREE.Group();
-                    holder.position.set(mid.x, mid.y, 0);
-                    holder.rotation.z = outAngle - Math.PI / 2;
-                    parentMesh.add(holder);
-
-                    const pivot = new THREE.Group();
-                    holder.add(pivot);
-
-                    const childMesh = makeFaceMesh(triGeom, UNIFORM_COLOR);
-                    pivot.add(childMesh);
-                    activeHinges.push({ pivot, targetAngle: dihedral * angleDir, currentAngle: 0, axis: 'x', isFolded: false });
-                    return childMesh;
-                }
-
-                const v0 = new THREE.Vector2(-s / 2, 0);
-                const v1 = new THREE.Vector2(s / 2, 0);
-                const v2 = new THREE.Vector2(0, h);
-
-                // 윗부분 사각뿔을 이루는 3개 면 부착
-                const fRight = attachTriToEdge(baseMesh, v1, v2, 1);
-                const fLeft = attachTriToEdge(baseMesh, v2, v0, 1);
-                const fBottom = attachTriToEdge(baseMesh, v0, v1, 1);
-
-                // 아랫부분 사각뿔을 이루는 4개 면 체인 연결
-                const fR2 = attachTriToEdge(fRight, v0, v1, -1);
-                attachTriToEdge(fR2, v1, v2, 1);
-                attachTriToEdge(fLeft, v0, v1, -1);
-                attachTriToEdge(fBottom, v1, v2, -1);
-
-                root.position.set(0, -0.25, 0);
-                camDist = 6.2;
-            }
-            else if (cfg.type === 'dodecahedron') {
-                // 정십이면체: 2중 홀더 구조로 정오각형 꽃 모양 2송이가 정확히 접히도록 구현
-                const s = 0.58;
-                const { geom: pentGeom, pts, R } = createPolyGeometry(5, s);
-                const apothem = R * Math.cos(Math.PI / 5);
-                const dihedral = Math.PI - Math.acos(-1 / Math.sqrt(5)); // ~63.43도
-
-                function attachPentToEdge(parentMesh, p1, p2) {
-                    const mid = new THREE.Vector2().addVectors(p1, p2).multiplyScalar(0.5);
-                    const outAngle = Math.atan2(mid.y, mid.x);
-
-                    const holder = new THREE.Group();
-                    holder.position.set(mid.x, mid.y, 0);
-                    holder.rotation.z = outAngle - Math.PI / 2;
-                    parentMesh.add(holder);
-
-                    const pivot = new THREE.Group();
-                    holder.add(pivot);
-
-                    const childMesh = makeFaceMesh(pentGeom, UNIFORM_COLOR);
-                    childMesh.rotation.z = Math.PI;
-                    childMesh.position.set(0, apothem, 0);
-                    pivot.add(childMesh);
-                    activeHinges.push({ pivot, targetAngle: dihedral, currentAngle: 0, axis: 'x', isFolded: false });
-                    return childMesh;
-                }
-
-                const center1 = makeFaceMesh(pentGeom, UNIFORM_COLOR);
-                root.add(center1);
-
-                let bridgePetal = null;
-                for (let i = 0; i < 5; i++) {
-                    const p = attachPentToEdge(center1, pts[i], pts[(i + 1) % 5]);
-                    if (i === 0) bridgePetal = p;
-                }
-
-                // 두 번째 꽃 중앙 연결 (첫 번째 꽃잎의 마주보는 변)
-                const center2 = attachPentToEdge(bridgePetal, pts[2], pts[3]);
-                for (let j = 0; j < 5; j++) {
-                    if (j === 2) continue; // 이미 연결된 변 제외
-                    attachPentToEdge(center2, pts[j], pts[(j + 1) % 5]);
-                }
-
-                root.position.set(0, 0.25, 0);
-                camDist = 7.8;
-            }
-            else if (cfg.type === 'icosahedron') {
-                // 정이십면체: 2중 홀더 구조로 정삼각형 20개 띠 전개도 시각화
-                const s = 0.72;
-                const h = s * Math.sqrt(3) / 2;
-                const dihedral = Math.PI - Math.acos(-Math.sqrt(5) / 3); // ~41.81도
-                const { geom: triGeom } = createTriGeometry(s, h);
-
-                const v0 = new THREE.Vector2(-s / 2, 0);
-                const v1 = new THREE.Vector2(s / 2, 0);
-                const v2 = new THREE.Vector2(0, h);
-
-                function attachIso(parentMesh, p1, p2) {
-                    const mid = new THREE.Vector2().addVectors(p1, p2).multiplyScalar(0.5);
-                    const outAngle = Math.atan2(mid.y - h / 3, mid.x);
-                    const holder = new THREE.Group();
-                    holder.position.set(mid.x, mid.y, 0);
-                    holder.rotation.z = outAngle - Math.PI / 2;
-                    parentMesh.add(holder);
-                    const pivot = new THREE.Group();
-                    holder.add(pivot);
-                    const childMesh = makeFaceMesh(triGeom, UNIFORM_COLOR);
-                    pivot.add(childMesh);
-                    activeHinges.push({ pivot, targetAngle: dihedral, currentAngle: 0, axis: 'x', isFolded: false });
-                    return childMesh;
-                }
-
-                let prev = makeFaceMesh(triGeom, UNIFORM_COLOR);
-                root.add(prev);
-                for (let i = 0; i < 4; i++) {
-                    const next = attachIso(prev, v1, v2);
-                    attachIso(next, v2, v0);
-                    prev = next;
-                }
-                root.position.set(-0.6, -0.2, 0);
-                camDist = 7.6;
             }
 
-            updateHintCounter();
-            updateWorldTransform();
+            // 펼쳐진 기준면이 화면 정면을 부드럽게 향하도록 약간 기울여 배치
+            rootGroup.rotation.set(0, 0, 0);
         }
 
-        /**
-         * 30개 스테이지 데이터베이스 (정다면체, 11종 정육면체, 각기둥, 각뿔, 심화)
-         */
-        const STAGES = [
-            // --- 1~5: 정다면체 5종 (보내주신 이미지 핵심) ---
-            { title: '정사면체 (삼각뿔)', answer: '정사면체 (삼각뿔)', type: 'pyramid', sides: 3, isRegularTetra: true, color: UNIFORM_COLOR, desc: '정삼각형 4개로 이루어진 가장 단순한 정다면체예요!' },
-            { title: '정육면체 (십자형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[0,1],[0,-1],[1,0],[-1,0],[0,2]], color: UNIFORM_COLOR, desc: '정사각형 6개로 이루어진 가장 유명한 십자 모양 전개도예요.' },
-            { title: '정팔면체', answer: '정팔면체', type: 'octahedron', color: UNIFORM_COLOR, desc: '정삼각형 8개가 만나 피라미드 2개를 맞붙인 모양이 돼요.' },
-            { title: '정십이면체', answer: '정십이면체', type: 'dodecahedron', color: UNIFORM_COLOR, desc: '정오각형 12개! 꽃잎 두 송이가 감싸듯 접혀요.' },
-            { title: '정이십면체', answer: '정이십면체', type: 'icosahedron', color: UNIFORM_COLOR, desc: '정삼각형 20개로 이루어진 20면체 주사위 모양이에요.' },
+        // ============================================================
+        // 5. 스테이지 로드 & UI / 3D 보기 프리뷰 생성
+        // ============================================================
+        function loadStage(index) {
+            currentStageIndex = index;
+            isTransitioning = false;
+            isAllFolded = false;
 
-            // --- 6~15: 정육면체 다양한 전개도 10종 (answer는 모두 '정육면체'로 통일하여 중복 정답 방지) ---
-            { title: '정육면체 (T자형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[0,1],[0,-1],[-1,1],[1,1],[0,2]], color: UNIFORM_COLOR, desc: '알파벳 T자 모양도 완벽한 정육면체가 됩니다.' },
-            { title: '정육면체 (계단형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[1,0],[1,1],[2,1],[2,2],[0,-1]], color: UNIFORM_COLOR, desc: '계단처럼 엇갈린 모양도 겹치지 않고 딱 맞아요.' },
-            { title: '정육면체 (L자형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[0,1],[0,2],[0,3],[1,0],[-1,2]], color: UNIFORM_COLOR, desc: '가운데 기둥이 4칸이고 양옆에 1칸씩 붙어 있어요.' },
-            { title: '정육면체 (번개형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[0,1],[1,1],[1,2],[2,2],[-1,0]], color: UNIFORM_COLOR, desc: '지그재그 번개 모양! 머릿속으로 굴려보세요.' },
-            { title: '정육면체 (Z자형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[1,0],[1,1],[1,2],[2,2],[0,-1]], color: UNIFORM_COLOR, desc: '위아래로 길게 뻗은 Z자형 전개도예요.' },
-            { title: '정육면체 (날개형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[0,1],[0,2],[1,0],[1,1],[-1,2]], color: UNIFORM_COLOR, desc: '비대칭 날개처럼 생겼지만 상자가 완성됩니다.' },
-            { title: '정육면체 (갈고리형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[1,0],[1,1],[1,2],[1,3],[2,1]], color: UNIFORM_COLOR, desc: '1-4-1 구조의 정육면체 전개도예요.' },
-            { title: '정육면체 (2-2-2형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[1,0],[1,1],[2,1],[2,2],[3,2]], color: UNIFORM_COLOR, desc: '2개씩 3층으로 쌓인 계단형 전개도예요.' },
-            { title: '정육면체 (3-3형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[1,0],[2,0],[2,1],[3,1],[4,1]], color: UNIFORM_COLOR, desc: '3개짜리 줄이 2개 어긋나게 붙어 있어요.' },
-            { title: '정육면체 (1-4-1 변형)', answer: '정육면체', type: 'cube_net', cells: [[0,0],[0,1],[0,2],[0,3],[1,3],[-1,0]], color: UNIFORM_COLOR, desc: '양끝에 날개가 하나씩 달린 정육면체예요.' },
+            // 기존 3D 오브젝트 정리
+            while (rootGroup.children.length > 0) {
+                rootGroup.remove(rootGroup.children[0]);
+            }
+            materialsList = [];
+            faceNodes = [];
 
-            // --- 16~22: 각기둥 시리즈 ---
-            { title: '삼각기둥', answer: '삼각기둥', type: 'prism', sides: 3, height: 1.3, color: UNIFORM_COLOR, desc: '밑면이 삼각형이고 옆면이 직사각형 3개인 기둥이에요.' },
-            { title: '사각기둥 (직육면체)', answer: '사각기둥 (직육면체)', type: 'prism', sides: 4, height: 1.4, color: UNIFORM_COLOR, desc: '길쭉한 직사각형 옆면 4개가 모인 사각기둥이에요.' },
-            { title: '오각기둥', answer: '오각기둥', type: 'prism', sides: 5, height: 1.2, color: UNIFORM_COLOR, desc: '밑면이 오각형이고 옆면이 5개인 기둥이에요.' },
-            { title: '육각기둥', answer: '육각기둥', type: 'prism', sides: 6, height: 1.15, color: UNIFORM_COLOR, desc: '연필 모양처럼 밑면이 육각형인 기둥이에요.' },
-            { title: '칠각기둥', answer: '칠각기둥', type: 'prism', sides: 7, height: 1.1, color: UNIFORM_COLOR, desc: '밑면의 변이 7개인 칠각기둥이에요.' },
-            { title: '팔각기둥', answer: '팔각기둥', type: 'prism', sides: 8, height: 1.05, color: UNIFORM_COLOR, desc: '거의 둥글어 보이지만 옆면이 8개인 팔각기둥이에요.' },
-            { title: '납작한 육각기둥', answer: '납작한 육각기둥', type: 'prism', sides: 6, height: 0.55, color: UNIFORM_COLOR, desc: '높이가 낮은 육각기둥(상자) 모양이에요.' },
+            const stage = STAGES[index];
+            document.getElementById('stageBadge').textContent = `${index + 1} / ${STAGES.length}`;
+            document.getElementById('foldAllBtn').textContent = '📦 모두 접기';
+            hideFeedback();
 
-            // --- 23~30: 각뿔 시리즈 ---
-            { title: '사각뿔', answer: '사각뿔', type: 'pyramid', sides: 4, color: UNIFORM_COLOR, desc: '이집트의 피라미드처럼 밑면이 사각형인 뿔이에요.' },
-            { title: '오각뿔', answer: '오각뿔', type: 'pyramid', sides: 5, color: UNIFORM_COLOR, desc: '별 모양처럼 5개의 삼각형이 한 점으로 모여요.' },
-            { title: '육각뿔', answer: '육각뿔', type: 'pyramid', sides: 6, color: UNIFORM_COLOR, desc: '밑면이 육각형이고 옆면 삼각형이 6개인 뿔이에요.' },
-            { title: '칠각뿔', answer: '칠각뿔', type: 'pyramid', sides: 7, color: UNIFORM_COLOR, desc: '삼각형 7장이 모여 뾰족한 지붕을 만들어요.' },
-            { title: '팔각뿔', answer: '팔각뿔', type: 'pyramid', sides: 8, color: UNIFORM_COLOR, desc: '밑면이 팔각형인 뾰족한 팔각뿔이에요.' },
-            { title: '높은 사각기둥', answer: '높은 사각기둥', type: 'prism', sides: 4, height: 1.9, color: UNIFORM_COLOR, desc: '키가 아주 큰 사각기둥(빌딩) 모양이에요.' },
-            { title: '높은 삼각기둥', answer: '높은 삼각기둥', type: 'prism', sides: 3, height: 1.9, color: UNIFORM_COLOR, desc: '길쭉한 초콜릿 상자 같은 삼각기둥이에요.' },
-            { title: '구각뿔 (도전!)', answer: '구각뿔 (도전!)', type: 'pyramid', sides: 9, color: UNIFORM_COLOR, desc: '무려 9개의 옆면이 모이는 원뿔에 가까운 각뿔이에요!' }
-        ];
+            const rawGeo = createBaseGeometry(stage);
+            buildAutoUnfoldedNet(rawGeo);
+            rawGeo.dispose();
 
-        const ALL_ANSWERS = [...new Set(STAGES.map(s => s.answer))];
-
-        let currentStageIdx = 0;
-        let score = 0;
-        let solvedSet = new Set();
-        let isAnswered = false;
-
-        function loadStage(idx) {
-            currentStageIdx = idx;
-            isAnswered = false;
-            const stage = STAGES[idx];
-
-            document.getElementById('stage-badge').textContent = `${idx + 1}/30`;
-            document.getElementById('q-icon').textContent = '🤔';
-            document.getElementById('q-text').innerHTML = `<b>[${idx + 1}단계]</b> 이 전개도를 접으면 어떤 도형이 될까요?`;
-            document.getElementById('next-bar').classList.add('hidden');
-            document.getElementById('choices-container').classList.remove('opacity-60', 'pointer-events-none');
-
-            buildNet(stage);
-            renderChoices(stage);
+            updateHintProgress();
+            resetView();
+            buildChoices(stage);
         }
 
-        function renderChoices(stage) {
-            const container = document.getElementById('choices-container');
-            container.innerHTML = '';
+        function updateHintProgress() {
+            const foldedCount = faceNodes.filter(n => n.folded).length;
+            document.getElementById('hintProgress').textContent = `${foldedCount}/${faceNodes.length}`;
+        }
 
-            // 기존 미니 3D 프리뷰 정리
+        function stepFoldHint() {
+            const nextNode = faceNodes.find(n => !n.folded);
+            if (!nextNode) {
+                // 모두 접혀있으면 다시 펼치기
+                toggleAllFold(false);
+                return;
+            }
+            nextNode.folded = true;
+            nextNode.targetAngle = 0; // 0 = 수학적으로 완벽하게 접힌 상태
+            updateHintProgress();
+
+            if (faceNodes.every(n => n.folded)) {
+                isAllFolded = true;
+                document.getElementById('foldAllBtn').textContent = '📄 다시 펼치기';
+            }
+        }
+
+        function toggleAllFold(forceState) {
+            isAllFolded = typeof forceState === 'boolean' ? forceState : !isAllFolded;
+            faceNodes.forEach(n => {
+                n.folded = isAllFolded;
+                n.targetAngle = isAllFolded ? 0 : n.unfoldAngle;
+            });
+            document.getElementById('foldAllBtn').textContent = isAllFolded ? '📄 다시 펼치기' : '📦 모두 접기';
+            updateHintProgress();
+        }
+
+        function clearChoicePreviews() {
             choicePreviews.forEach(p => {
                 p.renderer.dispose();
             });
             choicePreviews = [];
+        }
 
-            // 정답 포함 4지선다 생성 (중복 모양 방지: answer 기준)
-            const choices = [stage.answer];
-            const pool = ALL_ANSWERS.filter(a => a !== stage.answer);
-            while (choices.length < 4 && pool.length > 0) {
-                const r = Math.floor(Math.random() * pool.length);
-                choices.push(pool.splice(r, 1)[0]);
-            }
-            choices.sort(() => Math.random() - 0.5);
+        function buildChoices(correctStage) {
+            clearChoicePreviews();
+            const container = document.getElementById('choicesContainer');
+            container.innerHTML = '';
 
-            choices.forEach(ans => {
+            // 서로 다른 3개의 오답 추출
+            const others = STAGES.filter(s => s.name !== correctStage.name);
+            others.sort(() => Math.random() - 0.5);
+            const options = [correctStage, others[0], others[1], others[2]];
+            options.sort(() => Math.random() - 0.5);
+
+            options.forEach(opt => {
                 const btn = document.createElement('button');
-                btn.className = 'choice-btn px-2 py-2 rounded-2xl bg-slate-100 hover:bg-blue-50 hover:border-blue-300 border-2 border-slate-200 text-slate-700 font-jua text-xs sm:text-sm shadow-sm';
+                btn.className = 'flex items-center justify-center sm:flex-col gap-2 bg-slate-50 hover:bg-blue-50 border-2 border-slate-200 hover:border-blue-400 rounded-2xl p-2 transition active:scale-95';
+                btn.onclick = () => checkAnswer(opt.name, btn);
 
-                // 미니 3D 프리뷰 캔버스 영역
-                const wrap = document.createElement('div');
-                wrap.className = 'choice-canvas-wrap';
-                btn.appendChild(wrap);
+                const canvas = document.createElement('canvas');
+                canvas.className = 'choice-canvas';
+                btn.appendChild(canvas);
 
-                // 텍스트 라벨
                 const label = document.createElement('span');
-                label.textContent = ans;
+                label.className = 'font-jua text-base sm:text-lg text-slate-800';
+                label.textContent = opt.name;
                 btn.appendChild(label);
 
-                btn.onclick = () => checkAnswer(ans, btn);
                 container.appendChild(btn);
 
-                // 해당 보기 도형의 3D 미니 프리뷰 생성
-                const refStage = STAGES.find(s => s.answer === ans) || stage;
-                createChoicePreview(wrap, refStage);
+                // 3D 미니 프리뷰 렌더링 설정
+                const mScene = new THREE.Scene();
+                const mCam = new THREE.PerspectiveCamera(40, 1, 0.1, 20);
+                mCam.position.set(0, 1.4, 4.3);
+                mCam.lookAt(0, 0, 0);
+
+                const mRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+                mRenderer.setSize(68, 68, false);
+                mRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+                const mHemi = new THREE.HemisphereLight(0xffffff, 0x93c5fd, 0.9);
+                mScene.add(mHemi);
+                const mDir = new THREE.DirectionalLight(0xffffff, 0.75);
+                mDir.position.set(3, 5, 4);
+                mScene.add(mDir);
+
+                const geo = createBaseGeometry(opt);
+                const mat = new THREE.MeshStandardMaterial({
+                    color: UNIFIED_COLOR,
+                    roughness: 0.45,
+                    metalness: 0.08
+                });
+                const mesh = new THREE.Mesh(geo, mat);
+                const edges = new THREE.LineSegments(
+                    new THREE.EdgesGeometry(geo),
+                    new THREE.LineBasicMaterial({ color: UNIFIED_EDGE_COLOR })
+                );
+                mesh.add(edges);
+                mScene.add(mesh);
+
+                choicePreviews.push({ scene: mScene, camera: mCam, renderer: mRenderer, mesh });
             });
         }
 
-        /**
-         * 보기 버튼용 미니 3D 입체도형 프리뷰 생성
-         */
-        let choicePreviews = [];
+        function checkAnswer(selectedName, btnEl) {
+            if (isTransitioning) return;
+            const stage = STAGES[currentStageIndex];
 
-        function createChoiceGeometry(cfg) {
-            if (cfg.type === 'cube_net') {
-                return new THREE.BoxGeometry(1.05, 1.05, 1.05);
-            } else if (cfg.type === 'prism') {
-                const n = cfg.sides;
-                const h = cfg.height ? Math.min(1.6, Math.max(0.55, cfg.height * 0.85)) : 1.1;
-                const r = n >= 6 ? 0.65 : 0.72;
-                return new THREE.CylinderGeometry(r, r, h, n);
-            } else if (cfg.type === 'pyramid') {
-                const n = cfg.sides;
-                const r = n >= 6 ? 0.7 : 0.8;
-                const h = cfg.isRegularTetra ? 1.05 : 1.25;
-                return new THREE.ConeGeometry(r, h, n);
-            } else if (cfg.type === 'octahedron') {
-                return new THREE.OctahedronGeometry(0.85);
-            } else if (cfg.type === 'dodecahedron') {
-                return new THREE.DodecahedronGeometry(0.82);
-            } else if (cfg.type === 'icosahedron') {
-                return new THREE.IcosahedronGeometry(0.82);
-            }
-            return new THREE.BoxGeometry(1, 1, 1);
-        }
+            if (selectedName === stage.name) {
+                isTransitioning = true;
+                btnEl.classList.remove('border-slate-200', 'bg-slate-50');
+                btnEl.classList.add('border-emerald-500', 'bg-emerald-50');
 
-        function createChoicePreview(containerEl, cfg) {
-            const w = 56, h = 56;
-            const miniScene = new THREE.Scene();
-            const miniCam = new THREE.PerspectiveCamera(40, 1, 0.1, 20);
-            miniCam.position.set(0, 0.8, 2.75);
-            miniCam.lookAt(0, 0, 0);
-
-            const miniRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-            miniRenderer.setSize(w, h);
-            miniRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            containerEl.appendChild(miniRenderer.domElement);
-
-            const aLight = new THREE.AmbientLight(0xffffff, 0.85);
-            miniScene.add(aLight);
-            const dLight = new THREE.DirectionalLight(0xffffff, 0.75);
-            dLight.position.set(3, 5, 4);
-            miniScene.add(dLight);
-
-            const geom = createChoiceGeometry(cfg);
-            const mat = new THREE.MeshStandardMaterial({
-                color: UNIFORM_COLOR,
-                roughness: 0.4,
-                metalness: 0.05
-            });
-            const mesh = new THREE.Mesh(geom, mat);
-            const edges = new THREE.EdgesGeometry(geom);
-            const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
-            mesh.add(line);
-
-            miniScene.add(mesh);
-            miniRenderer.render(miniScene, miniCam);
-
-            choicePreviews.push({ scene: miniScene, camera: miniCam, renderer: miniRenderer, mesh });
-        }
-
-        function checkAnswer(selected, btn) {
-            if (isAnswered) return;
-            const stage = STAGES[currentStageIdx];
-
-            if (selected === stage.answer) {
-                isAnswered = true;
-                playSound('correct');
-                btn.classList.remove('bg-slate-100', 'border-slate-200');
-                btn.classList.add('bg-emerald-500', 'border-emerald-600', 'text-white');
-
-                if (!solvedSet.has(currentStageIdx)) {
-                    solvedSet.add(currentStageIdx);
+                if (!solvedSet.has(currentStageIndex)) {
+                    solvedSet.add(currentStageIndex);
                     score += 10;
-                    document.getElementById('score-text').textContent = score;
+                    document.getElementById('scoreText').textContent = score;
                 }
 
-                // 정답 시 자동으로 모두 접어서 확인시켜주기
-                foldAll(true);
-                document.getElementById('q-icon').textContent = '🎉';
-                document.getElementById('q-text').innerHTML = `정답이에요! <span class="text-emerald-600">${stage.title}</span> 완성!`;
-                document.getElementById('next-desc').textContent = stage.desc;
-                document.getElementById('next-bar').classList.remove('hidden');
-                document.getElementById('choices-container').classList.add('pointer-events-none');
-            } else {
-                playSound('wrong');
-                btn.classList.remove('bg-slate-100', 'border-slate-200');
-                btn.classList.add('bg-rose-500', 'border-rose-600', 'text-white');
-                document.getElementById('q-icon').textContent = '💡';
-                document.getElementById('q-text').innerHTML = `아쉬워요! <b>한 면씩 접기 힌트</b>를 눌러 상상해 보세요.`;
+                // 정답 시 자동으로 모두 접어 완성된 입체 보여주기
+                toggleAllFold(true);
+                showFeedback(true, '정답입니다! 🎉', `${stage.name} 모양이 완벽하게 접혔어요!`);
+
                 setTimeout(() => {
-                    btn.classList.remove('bg-rose-500', 'border-rose-600', 'text-white');
-                    btn.classList.add('bg-slate-100', 'border-slate-200', 'text-slate-700');
-                }, 650);
+                    if (currentStageIndex < STAGES.length - 1) {
+                        loadStage(currentStageIndex + 1);
+                    } else {
+                        showFeedback(true, '20단계 모두 완주! 🏆', `최종 점수: ${score}점`);
+                        isTransitioning = false;
+                    }
+                }, 1700);
+            } else {
+                btnEl.classList.remove('border-slate-200', 'bg-slate-50');
+                btnEl.classList.add('border-rose-400', 'bg-rose-50');
+                showFeedback(false, '아쉬워요!', '힌트 버튼으로 한 면씩 접어보며 확인해 보세요.');
+                setTimeout(() => {
+                    hideFeedback();
+                    btnEl.classList.remove('border-rose-400', 'bg-rose-50');
+                    btnEl.classList.add('border-slate-200', 'bg-slate-50');
+                }, 1100);
             }
         }
 
-        function nextStage() {
-            const next = (currentStageIdx + 1) % STAGES.length;
-            loadStage(next);
+        function showFeedback(isSuccess, title, sub) {
+            const banner = document.getElementById('feedbackBanner');
+            banner.className = `absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-6 py-4 rounded-3xl shadow-2xl text-center pointer-events-none transition-all duration-300 z-20 ${
+                isSuccess ? 'bg-emerald-500/95' : 'bg-rose-500/95'
+            }`;
+            document.getElementById('feedbackEmoji').textContent = isSuccess ? '🎉' : '🤔';
+            document.getElementById('feedbackTitle').textContent = title;
+            document.getElementById('feedbackSub').textContent = sub;
         }
 
-        /**
-         * 한 면씩 순차 접기 힌트
-         */
-        function stepFoldHint() {
-            const nextHinge = activeHinges.find(h => !h.isFolded);
-            if (!nextHinge) {
-                foldAll(false);
-                return;
-            }
-            nextHinge.isFolded = true;
-            playSound('fold');
-            updateHintCounter();
+        function hideFeedback() {
+            document.getElementById('feedbackBanner').classList.add('hidden');
         }
 
-        function foldAll(fold) {
-            activeHinges.forEach(h => { h.isFolded = fold; });
-            playSound('fold');
-            updateHintCounter();
-        }
-
-        function updateHintCounter() {
-            const foldedCount = activeHinges.filter(h => h.isFolded).length;
-            document.getElementById('hint-count').textContent = `${foldedCount}/${activeHinges.length}`;
-        }
-
-        function setOpacity(val) {
-            currentOpacity = val / 100;
-            document.getElementById('opacity-val').textContent = `${val}%`;
-            faceMaterials.forEach(m => { m.opacity = currentOpacity; });
-        }
-
-        /**
-         * 스테이지 선택 모달
-         */
-        function openStageModal() {
-            const grid = document.getElementById('stage-grid');
-            grid.innerHTML = '';
-            STAGES.forEach((st, i) => {
-                const isSolved = solvedSet.has(i);
-                const isCurr = i === currentStageIdx;
+        function buildStageListModal() {
+            const list = document.getElementById('stageListContainer');
+            list.innerHTML = '';
+            STAGES.forEach((s, idx) => {
                 const b = document.createElement('button');
-                b.className = `p-2.5 rounded-2xl border-2 text-left transition flex flex-col gap-0.5 ${
-                    isCurr ? 'border-blue-500 bg-blue-50' :
-                    isSolved ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
-                }`;
-                b.innerHTML = `
-                    <span class="text-[11px] font-bold ${isSolved ? 'text-emerald-600' : 'text-slate-500'}">#${i + 1} ${isSolved ? '✅' : ''}</span>
-                    <span class="font-jua text-xs sm:text-sm text-slate-800 truncate">${st.title}</span>
-                `;
+                b.className = 'p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-400 text-left transition';
+                b.innerHTML = `<div class="text-[11px] font-bold text-blue-600">STAGE ${idx + 1}</div><div class="font-jua text-base text-slate-800">${s.category}</div>`;
                 b.onclick = () => {
-                    loadStage(i);
-                    closeStageModal();
+                    toggleStageModal();
+                    loadStage(idx);
                 };
-                grid.appendChild(b);
+                list.appendChild(b);
             });
-            document.getElementById('stage-modal').classList.remove('hidden');
-        }
-        function closeStageModal() {
-            document.getElementById('stage-modal').classList.add('hidden');
         }
 
-        /**
-         * 애니메이션 루프 (부드러운 힌지 회전 보간)
-         */
+        function toggleStageModal() {
+            document.getElementById('stageModal').classList.toggle('hidden');
+        }
+
+        // ============================================================
+        // 6. 애니메이션 루프
+        // ============================================================
         function animate() {
             requestAnimationFrame(animate);
-            activeHinges.forEach(h => {
-                const target = h.isFolded ? h.targetAngle : 0;
-                h.currentAngle += (target - h.currentAngle) * 0.14;
-                if (h.axis === 'x') h.pivot.rotation.x = h.currentAngle;
-                else if (h.axis === 'y') h.pivot.rotation.y = h.currentAngle;
-            });
+
+            // 전개도 각 면을 목표 각도로 부드럽게 보간(Lerp)
+            for (const node of faceNodes) {
+                const diff = node.targetAngle - node.currentAngle;
+                if (Math.abs(diff) > 0.001) {
+                    node.currentAngle += diff * 0.14;
+                    node.pivot.quaternion.setFromAxisAngle(node.axis, node.currentAngle);
+                } else if (node.currentAngle !== node.targetAngle) {
+                    node.currentAngle = node.targetAngle;
+                    node.pivot.quaternion.setFromAxisAngle(node.axis, node.currentAngle);
+                }
+            }
+
             renderer.render(scene, camera);
 
-            // 보기 버튼 미니 3D 도형 천천히 회전
-            choicePreviews.forEach(p => {
+            // 4지선다 미니 3D 프리뷰 자동 회전
+            for (const p of choicePreviews) {
                 p.mesh.rotation.y += 0.015;
+                p.mesh.rotation.x = 0.25;
                 p.renderer.render(p.scene, p.camera);
-            });
+            }
         }
 
-        window.onload = () => {
-            loadStage(0);
-            animate();
-        };
+        window.onload = init;
     </script>
 </body>
 </html>
